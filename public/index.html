@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPulse v3.0 — Solana v0 TX Debugger, Token-2022 Safety &amp; RPC Telemetry</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --panel: #0e1320;
+      --panel-2: #131a2b;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --purple: #9945ff;
+      --green: #14f195;
+      --cyan: #38bdf8;
+      --danger: #fb7185;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(circle at 10% 8%, rgba(153, 69, 255, 0.17), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(20, 241, 149, 0.12), transparent 34%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--purple), var(--green));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 20px; color: #050810;
+      box-shadow: 0 10px 30px rgba(153, 69, 255, 0.35);
+    }
+    .brand h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ver { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(20,241,149,0.15); color: var(--green); border: 1px solid rgba(20,241,149,0.4); }
+    .brand span.sub { font-size: 12.5px; color: var(--muted); font-weight: 600; display: block; }
+    .hdr-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .net-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(20, 241, 149, 0.1); border: 1px solid rgba(20, 241, 149, 0.32);
+      font-size: 12.5px; font-weight: 700; color: var(--green);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    /* Navigation Tabs */
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .nav-tab {
+      padding: 10px 18px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-weight: 700; font-size: 13.5px;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .nav-tab:hover { color: #fff; border-color: rgba(255,255,255,0.22); }
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(153, 69, 255, 0.25), rgba(20, 241, 149, 0.14));
+      color: #fff; border-color: rgba(20, 241, 149, 0.45);
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .search-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+      padding: 22px 24px; margin-bottom: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .search-box h2 { font-size: 23px; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.4px; }
+    .search-box p { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"], select {
+      flex: 1; min-width: 240px; padding: 13px 16px; border-radius: 12px;
+      background: #080c16; border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff; font-size: 14.5px; font-family: ui-monospace, Consolas, monospace; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--green); }
+    button.primary {
+      padding: 13px 22px; border-radius: 12px; border: none; cursor: pointer;
+      background: linear-gradient(135deg, var(--purple), #6d28d9);
+      color: #fff; font-size: 14.5px; font-weight: 800;
+    }
+    button.secondary {
+      padding: 11px 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--panel-2); color: #e2e8f0; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    button.secondary:hover { border-color: var(--cyan); color: var(--cyan); }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    .presets span { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .chip {
+      padding: 6px 12px; border-radius: 999px; background: var(--panel-2);
+      border: 1px solid var(--border); color: #cbd5e1; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--green); color: var(--green); }
+
+    #statusBar { display: none; padding: 11px 15px; border-radius: 12px; margin-bottom: 18px; font-size: 13.5px; font-weight: 600; }
+    #statusBar.info { display: block; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+    #statusBar.err { display: block; background: rgba(251, 113, 133, 0.12); border: 1px solid rgba(251, 113, 133, 0.35); color: #fda4af; }
+    #statusBar.ok { display: block; background: rgba(20, 241, 149, 0.1); border: 1px solid rgba(20, 241, 149, 0.32); color: #6ee7b7; }
+
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+    @media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+    .kpi .k-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; }
+    .kpi .k-val { font-size: 24px; font-weight: 900; margin: 5px 0 2px; letter-spacing: -0.5px; }
+    .kpi .k-sub { font-size: 12px; color: var(--green); font-weight: 600; }
+
+    .fee-card {
+      background: linear-gradient(135deg, rgba(153,69,255,0.11), rgba(56,189,248,0.07));
+      border: 1px solid rgba(153,69,255,0.32); border-radius: 18px;
+      padding: 18px 22px; margin-bottom: 20px;
+    }
+    .fee-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+    .fee-head h3 { font-size: 15.5px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .fee-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 720px) { .fee-tiers { grid-template-columns: 1fr; } }
+    .ft { background: rgba(7, 9, 15, 0.65); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .ft.mid { border-color: rgba(20,241,149,0.45); }
+    .ft .ft-t { font-size: 11.5px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: var(--muted); }
+    .ft.mid .ft-t { color: var(--green); }
+    .ft .ft-v { font-size: 20px; font-weight: 900; margin: 4px 0 2px; font-family: ui-monospace, Consolas, monospace; }
+    .ft .ft-s { font-size: 12px; color: var(--muted); }
+
+    .main-grid { display: grid; grid-template-columns: 1.1fr 1.2fr; gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 20px; margin-bottom: 20px; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); gap: 8px; }
+    .card-head h3 { font-size: 16px; font-weight: 800; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(153, 69, 255, 0.16); color: #d8b4fe; border: 1px solid rgba(153, 69, 255, 0.35); }
+    .badge.new { background: rgba(20, 241, 149, 0.14); color: var(--green); border-color: rgba(20, 241, 149, 0.4); }
+    .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+    .badge.danger { background: rgba(251, 113, 133, 0.16); color: var(--danger); border-color: rgba(251, 113, 133, 0.4); }
+
+    .tok-list { display: flex; flex-direction: column; gap: 8px; }
+    .tok-row {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .tok-row:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .tok-sym { font-weight: 800; font-size: 14.5px; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .tok-mint { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+    .tok-bal { font-family: ui-monospace, Consolas, monospace; font-weight: 800; font-size: 15px; color: var(--green); text-align: right; }
+
+    .tx-list { display: flex; flex-direction: column; gap: 8px; }
+    .tx-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 13px;
+      padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+    }
+    .tx-item:hover, .tx-item.selected { border-color: rgba(20, 241, 149, 0.55); background: rgba(20, 241, 149, 0.05); }
+    .tx-sig { font-family: ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 700; color: #e2e8f0; }
+    .tx-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .pill-ok { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(20, 241, 149, 0.14); color: var(--green); }
+    .pill-err { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(251, 113, 133, 0.16); color: var(--danger); }
+
+    .explain-box {
+      background: linear-gradient(160deg, rgba(153, 69, 255, 0.1), rgba(20, 241, 149, 0.06));
+      border: 1px solid rgba(153, 69, 255, 0.3); border-radius: 14px; padding: 18px;
+    }
+    .explain-box h4 { font-size: 15.5px; font-weight: 800; color: var(--green); margin-bottom: 8px; }
+    .explain-box p { font-size: 13.5px; color: #e2e8f0; margin-bottom: 12px; }
+    .kv { display: flex; justify-content: space-between; font-size: 12.5px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.08); gap: 8px; }
+    .kv span { color: var(--muted); }
+    .kv strong { color: #fff; font-family: ui-monospace, Consolas, monospace; text-align: right; }
+
+    .delta-list, .ix-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .ix-row {
+      background: rgba(7, 9, 15, 0.65); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .ix-prog { font-weight: 800; color: var(--cyan); }
+    .ix-type { font-family: ui-monospace, Consolas, monospace; color: #e2e8f0; }
+    .raw-pre {
+      margin-top: 10px; background: #050810; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #cbd5e1;
+      max-height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-all; display: none;
+    }
+    a.ext { color: var(--cyan); text-decoration: none; font-weight: 700; font-size: 12.5px; }
+
+    table.tel { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.tel th, table.tel td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    table.tel th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; }
+    .lessons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    @media (max-width: 780px) { .lessons { grid-template-columns: 1fr; } }
+    .lesson { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .lesson h4 { color: var(--green); font-size: 14.5px; margin-bottom: 6px; }
+    .lesson p { color: #cbd5e1; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">⚡</div>
+        <div>
+          <h1>SolPulse <span class="ver">v3.0 • DEEP v0 + TOKEN-2022</span></h1>
+          <span class="sub">Zero-Wallet-Connect Solana Mainnet Debugger, Token Safety &amp; RPC Telemetry</span>
+        </div>
+      </div>
+      <div class="hdr-right">
+        <button class="secondary" id="shareBtn">🔗 Copy Share Link</button>
+        <div class="net-pill"><div class="dot"></div><span id="rpcLabel">Connecting RPC...</span></div>
+      </div>
+    </header>
+
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-view="walletView">🔍 Wallet &amp; v0 TX Debugger</button>
+      <button class="nav-tab" data-view="mintView">🛡️ Token-2022 &amp; Mint Safety Inspector</button>
+      <button class="nav-tab" data-view="telView">📡 RPC Telemetry &amp; Builder Lessons</button>
+    </div>
+
+    <div id="statusBar"></div>
+
+    <!-- VIEW 1: WALLET & DEEP V0 TRANSACTION DEBUGGER -->
+    <div id="walletView" class="view active">
+      <section class="search-box">
+        <h2>Inspect Any Solana Wallet, Deep v0 Transactions &amp; Live Network Fees</h2>
+        <p>Runs real <code>getTransaction</code> (<code>maxSupportedTransactionVersion: 0</code>), decodes exact SOL &amp; SPL balance deltas, Program CPI traces, and Token-2022 holdings.</p>
+        <div class="input-row">
+          <input id="addrInput" type="text" placeholder="Paste any Solana Base58 wallet or program address..." value="86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY" />
+          <button class="primary" id="inspectBtn">Analyze Wallet →</button>
+        </div>
+        <div class="presets">
+          <span>Live Mainnet Examples:</span>
+          <button class="chip" data-addr="86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY">Toly (Solana Co-Founder)</button>
+          <button class="chip" data-addr="vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg">Solana Test Wallet</button>
+          <button class="chip" data-addr="JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4">Jupiter v6 Program</button>
+        </div>
+      </section>
+
+      <section class="kpis">
+        <div class="kpi"><div class="k-lbl">SOL Balance</div><div class="k-val" id="kpiSol">—</div><div class="k-sub" id="kpiLamports">Mainnet finalized</div></div>
+        <div class="kpi"><div class="k-lbl">SPL &amp; Token-2022</div><div class="k-val" id="kpiTokens">—</div><div class="k-sub" id="kpiTokenSrc">Dual-standard scan</div></div>
+        <div class="kpi"><div class="k-lbl">Current Slot</div><div class="k-val" id="kpiSlot">—</div><div class="k-sub" id="kpiLatency">Finalized height</div></div>
+        <div class="kpi"><div class="k-lbl">Recent Success</div><div class="k-val" id="kpiSuccess">—</div><div class="k-sub" id="kpiTxCount">Last 10 signatures</div></div>
+      </section>
+
+      <section class="fee-card">
+        <div class="fee-head">
+          <h3>⚡ Live Solana Priority Fee Estimator</h3>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="cuSelect" style="min-width:190px;padding:6px 10px;font-size:12px;">
+              <option value="1400">Simple Transfer (1,400 CU)</option>
+              <option value="200000" selected>SPL / Swap (200,000 CU)</option>
+              <option value="600000">Complex DeFi (600,000 CU)</option>
+            </select>
+            <span style="font-size:12px;color:var(--muted);" id="feeMeta">Live getRecentPrioritizationFees</span>
+          </div>
+        </div>
+        <div class="fee-tiers">
+          <div class="ft"><div class="ft-t">Economy (25th pct)</div><div class="ft-v" id="feeLow">—</div><div class="ft-s" id="feeLowSol">—</div></div>
+          <div class="ft mid"><div class="ft-t">Recommended (Median)</div><div class="ft-v" id="feeMed">—</div><div class="ft-s" id="feeMedSol">—</div></div>
+          <div class="ft"><div class="ft-t">Turbo (90th pct)</div><div class="ft-v" id="feeHigh">—</div><div class="ft-s" id="feeHighSol">—</div></div>
+        </div>
+      </section>
+
+      <section class="main-grid">
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Recent On-Chain Transactions</h3>
+              <span class="badge">Click to deep-decode</span>
+            </div>
+            <div class="tx-list" id="txList">
+              <div style="color:var(--muted);font-size:13.5px;">Loading live transactions...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>SPL &amp; Token-2022 Holdings</h3>
+              <span class="badge new">Click token → Safety Check</span>
+            </div>
+            <div class="tok-list" id="tokList">
+              <div style="color:var(--muted);font-size:13.5px;">Scanning token accounts...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Deep v0 Transaction Explainer</h3>
+            <span class="badge new" id="txVerBadge">getTransaction jsonParsed</span>
+          </div>
+          <div class="explain-box" id="explainBox">
+            <h4>Select a Transaction</h4>
+            <p>Click any signature on the left to decode its real on-chain instructions, Compute Units consumed, and exact SOL/Token balance changes.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: TOKEN & MINT SAFETY INSPECTOR -->
+    <div id="mintView" class="view">
+      <section class="search-box">
+        <h2>SPL &amp; Token-2022 Mint Safety Inspector</h2>
+        <p>Check whether a token's <strong>Mint Authority</strong> or <strong>Freeze Authority</strong> is still active, verify total supply, and decode Token-2022 extensions live.</p>
+        <div class="input-row">
+          <input id="mintInput" type="text" placeholder="Paste any Solana Token Mint address..." value="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" />
+          <button class="primary" id="inspectMintBtn">Inspect Mint →</button>
+        </div>
+        <div class="presets">
+          <span>Test Tokens:</span>
+          <button class="chip" data-mint="2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo">PYUSD (Token-2022)</button>
+          <button class="chip" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC (Classic SPL)</button>
+          <button class="chip" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+          <button class="chip" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN">JUP</button>
+        </div>
+      </section>
+      <div class="card" id="mintResult">
+        <div style="color:var(--muted);font-size:14px;">Click <b>Inspect Mint</b> or select a token from any wallet to audit its on-chain authorities.</div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: RPC TELEMETRY & BUILDER LESSONS -->
+    <div id="telView" class="view">
+      <section class="search-box">
+        <h2>Custom RPC / Helius Endpoint &amp; Live Network Telemetry</h2>
+        <p>Zero-lock-in architecture: paste your own free Helius, Alchemy, or QuickNode RPC URL (saved only in your browser's <code>localStorage</code>) or benchmark the built-in endpoints.</p>
+        <div class="input-row">
+          <input id="customRpcInput" type="text" placeholder="Optional: https://mainnet.helius-rpc.com/?api-key=YOUR_KEY" />
+          <button class="primary" id="saveRpcBtn">Save &amp; Use RPC</button>
+          <button class="secondary" id="clearRpcBtn">Reset Default</button>
+          <button class="secondary" id="benchBtn">⚡ Benchmark Now</button>
+        </div>
+      </section>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Live RPC Endpoint Health &amp; Latency</h3>
+          <span class="badge">Measured per request</span>
+        </div>
+        <table class="tel">
+          <thead><tr><th>Endpoint</th><th>Mode</th><th>Success</th><th>403 / Err</th><th>Last Latency</th></tr></thead>
+          <tbody id="telBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>What Builders Can Learn From Shipping SolPulse (v1 → v3)</h3>
+          <span class="badge new">Winter Challenge Notes</span>
+        </div>
+        <div class="lessons">
+          <div class="lesson">
+            <h4>1. Why Browser Solana Apps Hit 403 Forbidden</h4>
+            <p>Testing live showed <code>api.mainnet-beta.solana.com</code> returns HTTP 403 when a browser <code>Origin</code> header is sent, while <code>PublicNode</code> blocks heavy <code>getTokenAccountsByOwner</code> calls. Adding a tiny 40-line serverless relay (<code>/api/rpc</code>) + client fallback fixes both cleanly.</p>
+          </div>
+          <div class="lesson">
+            <h4>2. Always Pass maxSupportedTransactionVersion: 0</h4>
+            <p>Most modern Jupiter/DeFi transactions use Versioned v0 Address Lookup Tables. Calling <code>getTransaction</code> without <code>maxSupportedTransactionVersion: 0</code> crashes on v0 transactions.</p>
+          </div>
+          <div class="lesson">
+            <h4>3. Decode True Deltas via pre/postBalances</h4>
+            <p>Never assume an instruction succeeded cleanly or trust display estimates alone: compute real wallet SOL &amp; SPL diffs directly from <code>meta.preBalances</code> / <code>meta.postTokenBalances</code>.</p>
+          </div>
+          <div class="lesson">
+            <h4>4. Support Both Tokenkeg &amp; Token-2022</h4>
+            <p>Tokens like PYUSD run on <code>TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb</code> with extensions (<code>transferFeeConfig</code>, <code>permanentDelegate</code>). Auditing Mint &amp; Freeze authorities protects users.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+  const KNOWN_PROGRAMS = {
+    "11111111111111111111111111111111": "System Program",
+    [TOKEN_PROGRAM]: "SPL Token",
+    [TOKEN_2022_PROGRAM]: "Token-2022",
+    "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL": "Associated Token",
+    "ComputeBudget111111111111111111111111111111": "Compute Budget",
+    "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4": "Jupiter v6",
+    "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium AMM v4",
+    "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK": "Raydium CLMM",
+    "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc": "Orca Whirlpool",
+    "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": "Pump.fun",
+    "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr": "Memo v2",
+    "Memo1UhkJRfHyvLMcVucJwxXeuD728EqVDDwQDxFMNo": "Memo v1",
+    "Stake11111111111111111111111111111111111111": "Stake Program",
+    "Vote111111111111111111111111111111111111111": "Vote Program",
+  };
+  const KNOWN_MINTS = {
+    "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC",
+    "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
+    "So11111111111111111111111111111111111111112": "wSOL",
+    "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo": "PYUSD",
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": "JUP",
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": "BONK",
+    "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm": "WIF",
+    "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3": "PYTH",
+    "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R": "RAY",
+    "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So": "mSOL",
+    "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL": "JTO",
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const shortStr = (s) => (s && s.length > 14) ? (s.slice(0, 6) + "..." + s.slice(-6)) : (s || "—");
+  const fmtTime = (u) => u ? new Date(u * 1000).toLocaleString() : "Pending";
+  const CUSTOM_RPC_KEY = "solpulse_custom_rpc";
+  const txCache = new Map();
+  let lastFeeSamples = [];
+  let currentWallet = "";
+
+  function getEndpoints() {
+    const list = [];
+    const custom = (localStorage.getItem(CUSTOM_RPC_KEY) || "").trim();
+    if (custom) list.push({ name: "Custom RPC", url: custom, mode: "User Key / Private" });
+    if (location.protocol.startsWith("http")) {
+      list.push({ name: "SolPulse Relay (/api/rpc)", url: "/api/rpc", mode: "Serverless Proxy (No 403)" });
+    }
+    list.push({ name: "PublicNode Solana", url: "https://solana-rpc.publicnode.com", mode: "Direct Browser CORS" });
+    return list;
+  }
+
+  const telemetry = new Map();
+  function recordTel(name, mode, ok, ms) {
+    const cur = telemetry.get(name) || { name, mode, okCount: 0, errCount: 0, lastMs: 0 };
+    if (ok) cur.okCount += 1; else cur.errCount += 1;
+    cur.lastMs = ms;
+    telemetry.set(name, cur);
+    renderTelemetry();
+  }
+
+  function renderTelemetry() {
+    const rows = getEndpoints().map(ep => {
+      const t = telemetry.get(ep.name) || { name: ep.name, mode: ep.mode, okCount: 0, errCount: 0, lastMs: null };
+      return `<tr>
+        <td><b>${esc(t.name)}</b><br><span class="tok-mint">${esc(ep.url.replace(/api-key=[^&]+/i, "api-key=***"))}</span></td>
+        <td>${esc(t.mode)}</td>
+        <td style="color:var(--green);font-weight:700;">${t.okCount}</td>
+        <td style="color:${t.errCount ? "var(--danger)" : "var(--muted)"};">${t.errCount}</td>
+        <td style="font-family:monospace;">${t.lastMs !== null ? t.lastMs + " ms" : "—"}</td>
+      </tr>`;
+    }).join("");
+    $("telBody").innerHTML = rows;
+  }
+
+  function setStatus(type, msg) {
+    const el = $("statusBar");
+    el.className = type;
+    el.textContent = msg;
+  }
+
+  async function rpcCall(method, params) {
+    const eps = getEndpoints();
+    let lastErr = null;
+    for (const ep of eps) {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(ep.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+        });
+        const ms = Math.round(performance.now() - t0);
+        if (!res.ok) {
+          recordTel(ep.name, ep.mode, false, ms);
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        if (data.error) {
+          recordTel(ep.name, ep.mode, false, ms);
+          throw new Error(data.error.message || "RPC Error");
+        }
+        recordTel(ep.name, ep.mode, true, ms);
+        const upstream = res.headers.get("X-SolPulse-Upstream");
+        $("rpcLabel").textContent = upstream ? `${ep.name} (${upstream})` : `${ep.name} (${ms} ms)`;
+        $("kpiLatency").textContent = `RPC RTT: ${ms} ms`;
+        return data.result;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("All RPC endpoints failed");
+  }
+
+  function percentile(arr, p) {
+    if (!arr.length) return 0;
+    const sorted = [...arr].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+  }
+
+  function renderPriorityFees(feesRaw, label = "active USDC slots") {
+    if (feesRaw) {
+      const all = (feesRaw || []).map(f => f.prioritizationFee || 0).filter(v => v >= 0);
+      const nz = all.filter(v => v > 0);
+      lastFeeSamples = { all, nz, label };
+    }
+    const { all = [], nz = [], label: lbl = "" } = lastFeeSamples || {};
+    const sample = nz.length >= 3 ? nz : all;
+    const cu = Number($("cuSelect").value) || 200000;
+    const low = nz.length >= 3 ? Math.min(percentile(all, 25), percentile(nz, 25)) : percentile(all, 25);
+    const med = percentile(sample, 50);
+    const high = percentile(sample, 90);
+    const toSol = (micro) => (0.000005 + (micro * cu) / 1e15).toFixed(7) + ` SOL (${cu.toLocaleString()} CU)`;
+    $("feeLow").textContent = `${low.toLocaleString()} µL/CU`;
+    $("feeLowSol").textContent = toSol(low);
+    $("feeMed").textContent = `${med.toLocaleString()} µL/CU`;
+    $("feeMedSol").textContent = toSol(med);
+    $("feeHigh").textContent = `${high.toLocaleString()} µL/CU`;
+    $("feeHighSol").textContent = toSol(high);
+    $("feeMeta").textContent = `${nz.length}/${all.length} congested ${lbl} • 5,000 lamport base`;
+  }
+
+  function extractTokenItems(tokRes, std) {
+    return (tokRes?.value || []).map(v => {
+      const info = v.account?.data?.parsed?.info;
+      const amt = Number(info?.tokenAmount?.uiAmount || 0);
+      const mint = info?.mint || "";
+      return { mint, sym: KNOWN_MINTS[mint] || (std === "Token-2022" ? "Token-2022" : "SPL Token"), amt, std };
+    }).filter(t => t.amt >= 0.000001);
+  }
+
+  function renderTokensList(items, sourceNote) {
+    $("kpiTokens").textContent = items.length;
+    $("kpiTokenSrc").textContent = sourceNote;
+    if (!items.length) {
+      $("tokList").innerHTML = `<div style="color:var(--muted);font-size:13px;">No non-zero SPL or Token-2022 balances found for this address.</div>`;
+      return;
+    }
+    $("tokList").innerHTML = items.slice(0, 8).map(t => `
+      <div class="tok-row" onclick="openMintInspector('${esc(t.mint)}')">
+        <div>
+          <div class="tok-sym">${esc(t.sym)} <span class="badge ${t.std === "Token-2022" ? "new" : ""}">${esc(t.std)}</span></div>
+          <div class="tok-mint">${esc(shortStr(t.mint))}</div>
+        </div>
+        <div class="tok-bal">${t.amt.toLocaleString(undefined, { maximumFractionDigits: t.amt < 0.01 ? 6 : 4 })}</div>
+      </div>
+    `).join("");
+  }
+
+  function progLabel(pid) {
+    return KNOWN_PROGRAMS[pid] || ("Program " + shortStr(pid));
+  }
+
+  function summarizeTx(tx, wallet) {
+    const meta = tx.meta || {};
+    const msg = tx.transaction?.message || {};
+    const keys = (msg.accountKeys || []).map(k => (typeof k === "string" ? k : k.pubkey));
+    const idx = keys.indexOf(wallet);
+    let solDelta = null;
+    if (idx >= 0 && meta.preBalances && meta.postBalances) {
+      solDelta = (meta.postBalances[idx] - meta.preBalances[idx]) / 1e9;
+    }
+
+    // Token deltas for this wallet
+    const preMap = new Map();
+    for (const tb of meta.preTokenBalances || []) {
+      if (!wallet || tb.owner === wallet) preMap.set(`${tb.accountIndex}:${tb.mint}`, Number(tb.uiTokenAmount?.uiAmount || 0));
+    }
+    const postMap = new Map();
+    for (const tb of meta.postTokenBalances || []) {
+      if (!wallet || tb.owner === wallet) postMap.set(`${tb.accountIndex}:${tb.mint}`, Number(tb.uiTokenAmount?.uiAmount || 0));
+    }
+    const tokDeltas = [];
+    const seenKeys = new Set([...preMap.keys(), ...postMap.keys()]);
+    for (const k of seenKeys) {
+      const mint = k.split(":")[1];
+      const diff = (postMap.get(k) || 0) - (preMap.get(k) || 0);
+      if (Math.abs(diff) > 1e-9) tokDeltas.push({ mint, sym: KNOWN_MINTS[mint] || shortStr(mint), diff });
+    }
+
+    // Parse outer + inner instructions
+    const allIxs = [];
+    for (const ix of msg.instructions || []) allIxs.push({ depth: 0, ix });
+    for (const grp of meta.innerInstructions || []) {
+      for (const ix of grp.instructions || []) allIxs.push({ depth: 1, ix });
+    }
+    const progs = [...new Set(allIxs.map(x => progLabel(x.ix.programId)))];
+    return { solDelta, tokDeltas, allIxs, progs };
+  }
+
+  async function decodeTransaction(sig, rowEl) {
+    document.querySelectorAll(".tx-item").forEach(el => el.classList.remove("selected"));
+    if (rowEl) rowEl.classList.add("selected");
+
+    $("explainBox").innerHTML = `<h4>Decoding on-chain trace...</h4><p>Fetching full <code>getTransaction</code> (v0 jsonParsed) for <code>${esc(shortStr(sig))}</code>...</p>`;
+    try {
+      let tx = txCache.get(sig);
+      if (!tx) {
+        tx = await rpcCall("getTransaction", [sig, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }]);
+        if (tx) txCache.set(sig, tx);
+      }
+      if (!tx) {
+        $("explainBox").innerHTML = `<h4>Transaction Pruned / Unavailable</h4><p>This RPC node pruned older history for <code>${esc(shortStr(sig))}</code>. Try inspecting in Solana Explorer or adding a Helius RPC.</p><a class="ext" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}">Open in Solana Explorer ↗</a>`;
+        return;
+      }
+      const ok = tx.meta?.err === null;
+      const ver = tx.version === 0 ? "v0 (Lookup Table)" : "Legacy";
+      $("txVerBadge").textContent = ver;
+
+      const { solDelta, tokDeltas, allIxs, progs } = summarizeTx(tx, currentWallet);
+      const feeSol = ((tx.meta?.fee || 0) / 1e9).toFixed(6);
+      const cu = tx.meta?.computeUnitsConsumed;
+
+      let sentence = ok
+        ? `Executed ${allIxs.length} instruction(s) across ${progs.slice(0, 4).join(", ")}.`
+        : `Transaction reverted on-chain (${JSON.stringify(tx.meta?.err)}), state rolled back while consuming ${feeSol} SOL fee.`;
+
+      const deltaHtml = [
+        solDelta !== null ? `<div class="ix-row"><span>Wallet SOL Change</span><strong style="color:${solDelta >= 0 ? "var(--green)" : "var(--danger)"};">${solDelta >= 0 ? "+" : ""}${solDelta.toFixed(6)} SOL</strong></div>` : "",
+        ...tokDeltas.map(d => `<div class="ix-row"><span>Token (${esc(d.sym)})</span><strong style="color:${d.diff >= 0 ? "var(--green)" : "var(--danger)"};">${d.diff >= 0 ? "+" : ""}${d.diff.toLocaleString(undefined, { maximumFractionDigits: 6 })}</strong></div>`)
+      ].join("");
+
+      const ixHtml = allIxs.slice(0, 10).map(({ depth, ix }) => {
+        const pName = progLabel(ix.programId);
+        const typeName = ix.parsed?.type ? `${ix.parsed.type}` : (ix.data ? "raw program call" : "instruction");
+        return `<div class="ix-row" style="margin-left:${depth ? 14 : 0}px;">
+          <span class="ix-prog">${depth ? "↳ " : ""}${esc(pName)}</span>
+          <span class="ix-type">${esc(typeName)}</span>
+        </div>`;
+      }).join("");
+
+      $("explainBox").innerHTML = `
+        <h4 style="color:${ok ? "var(--green)" : "var(--danger)"}">${ok ? "✓ Finalized On-Chain" : "✕ Reverted Transaction"}</h4>
+        <p>${esc(sentence)}</p>
+        <div class="kv"><span>Signature</span><strong>${esc(shortStr(sig))}</strong></div>
+        <div class="kv"><span>Slot / Time</span><strong>${Number(tx.slot).toLocaleString()} • ${esc(fmtTime(tx.blockTime))}</strong></div>
+        <div class="kv"><span>TX Fee</span><strong>${(tx.meta?.fee || 0).toLocaleString()} lamports (${feeSol} SOL)</strong></div>
+        <div class="kv"><span>Compute Units</span><strong>${cu !== undefined ? cu.toLocaleString() + " CU" : "N/A"}</strong></div>
+        ${deltaHtml ? `<div style="margin-top:12px;font-size:12px;font-weight:800;color:var(--muted);">NET WALLET CHANGES</div><div class="delta-list">${deltaHtml}</div>` : ""}
+        <div style="margin-top:12px;font-size:12px;font-weight:800;color:var(--muted);">INSTRUCTION &amp; CPI TRACE (${allIxs.length})</div>
+        <div class="ix-list">${ixHtml}</div>
+        <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+          <a class="ext" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(sig)}">Open in Solana Explorer ↗</a>
+          <button class="secondary" onclick="const p=document.getElementById('rawJsonPre');p.style.display=p.style.display==='block'?'none':'block'">{ } Toggle Raw JSON</button>
+        </div>
+        <pre class="raw-pre" id="rawJsonPre">${esc(JSON.stringify({ slot: tx.slot, version: tx.version, fee: tx.meta?.fee, computeUnitsConsumed: cu, logMessages: (tx.meta?.logMessages || []).slice(0, 20) }, null, 2))}</pre>
+      `;
+    } catch (err) {
+      $("explainBox").innerHTML = `<h4 style="color:var(--danger)">Decode Error</h4><p>${esc(err.message)}</p>`;
+    }
+  }
+
+  async function analyzeWallet(addr) {
+    const clean = addr.trim();
+    if (!clean || clean.length < 32) {
+      setStatus("err", "Please enter a valid Solana Base58 public address.");
+      return;
+    }
+    currentWallet = clean;
+    setStatus("info", "Querying live Solana Mainnet (SOL balance, SPL + Token-2022, Priority Fees & Transactions)...");
+    try {
+      const [balRes, slotRes, sigsRes, feeRes, splRes, t22Res] = await Promise.all([
+        rpcCall("getBalance", [clean, { commitment: "finalized" }]),
+        rpcCall("getSlot", [{ commitment: "finalized" }]),
+        rpcCall("getSignaturesForAddress", [clean, { limit: 10 }]),
+        rpcCall("getRecentPrioritizationFees", [["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"]]).catch(() => []),
+        rpcCall("getTokenAccountsByOwner", [clean, { programId: TOKEN_PROGRAM }, { encoding: "jsonParsed" }]).catch(() => null),
+        rpcCall("getTokenAccountsByOwner", [clean, { programId: TOKEN_2022_PROGRAM }, { encoding: "jsonParsed" }]).catch(() => null),
+      ]);
+
+      const sol = balRes.value / 1e9;
+      $("kpiSol").textContent = sol.toLocaleString(undefined, { maximumFractionDigits: 4 }) + " SOL";
+      $("kpiLamports").textContent = `${balRes.value.toLocaleString()} lamports`;
+      $("kpiSlot").textContent = Number(slotRes).toLocaleString();
+      renderPriorityFees(feeRes);
+
+      if (splRes || t22Res) {
+        const allToks = [
+          ...extractTokenItems(splRes, "SPL"),
+          ...extractTokenItems(t22Res, "Token-2022")
+        ].sort((a, b) => (KNOWN_MINTS[b.mint] ? 1 : 0) - (KNOWN_MINTS[a.mint] ? 1 : 0) || b.amt - a.amt);
+        renderTokensList(allToks, "SPL + Token-2022 verified");
+      } else {
+        renderTokensList([], "Extracting from recent TX...");
+      }
+
+      const txs = sigsRes || [];
+      const okCount = txs.filter(t => t.err === null).length;
+      $("kpiSuccess").textContent = txs.length ? `${Math.round((okCount / txs.length) * 100)}%` : "—";
+      $("kpiTxCount").textContent = `${txs.length} latest mainnet txs`;
+
+      $("txList").innerHTML = "";
+      if (!txs.length) {
+        $("txList").innerHTML = `<div style="color:var(--muted);font-size:13.5px;">No recent signatures found for this address.</div>`;
+      }
+      txs.forEach((tx, idx) => {
+        const div = document.createElement("div");
+        div.className = "tx-item";
+        const ok = tx.err === null;
+        div.innerHTML = `
+          <div>
+            <div class="tx-sig">${esc(shortStr(tx.signature))}</div>
+            <div class="tx-meta">Slot ${Number(tx.slot).toLocaleString()} • ${esc(fmtTime(tx.blockTime))}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <span class="${ok ? "pill-ok" : "pill-err"}">${ok ? "SUCCESS" : "FAILED"}</span>
+            <div class="tx-meta">${esc(tx.confirmationStatus || "finalized")}</div>
+          </div>
+        `;
+        div.addEventListener("click", () => decodeTransaction(tx.signature, div));
+        $("txList").appendChild(div);
+        if (idx === 0) decodeTransaction(tx.signature, div);
+      });
+
+      // Fallback token discovery from decoded first tx when running file:// without relay
+      if (!splRes && !t22Res && txs[0]) {
+        const firstTx = txCache.get(txs[0].signature) || await rpcCall("getTransaction", [txs[0].signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 }]).catch(() => null);
+        if (firstTx) {
+          txCache.set(txs[0].signature, firstTx);
+          const seen = new Map();
+          for (const tb of firstTx.meta?.postTokenBalances || []) {
+            if (tb.owner === clean && Number(tb.uiTokenAmount?.uiAmount || 0) > 0) {
+              seen.set(tb.mint, { mint: tb.mint, sym: KNOWN_MINTS[tb.mint] || "SPL", amt: Number(tb.uiTokenAmount.uiAmount), std: tb.programId === TOKEN_2022_PROGRAM ? "Token-2022" : "SPL" });
+            }
+          }
+          renderTokensList([...seen.values()], seen.size ? "Decoded from TX trace" : "Requires relay/Helius RPC");
+        }
+      }
+      setStatus("ok", `✓ Live Solana Mainnet data loaded via ${$("rpcLabel").textContent}.`);
+    } catch (err) {
+      setStatus("err", `RPC error (${err.message}). Try switching to a custom Helius RPC in the Telemetry tab.`);
+    }
+  }
+
+  async function inspectMint(mint) {
+    const clean = mint.trim();
+    if (!clean || clean.length < 32) {
+      setStatus("err", "Please enter a valid Base58 Token Mint address.");
+      return;
+    }
+    $("mintResult").innerHTML = `<div style="color:var(--muted);">Auditing on-chain mint account &amp; authorities...</div>`;
+    try {
+      const [accRes, supRes] = await Promise.all([
+        rpcCall("getAccountInfo", [clean, { encoding: "jsonParsed" }]),
+        rpcCall("getTokenSupply", [clean]).catch(() => null),
+      ]);
+      const val = accRes?.value;
+      if (!val || !val.data?.parsed || val.data.parsed.type !== "mint") {
+        $("mintResult").innerHTML = `<div style="color:var(--danger);font-weight:700;">Account is not a valid SPL / Token-2022 Mint.</div>`;
+        return;
+      }
+      const info = val.data.parsed.info;
+      const isT22 = val.owner === TOKEN_2022_PROGRAM;
+      const mintAuth = info.mintAuthority;
+      const freezeAuth = info.freezeAuthority;
+      const extensions = info.extensions || [];
+      const rawSupply = supRes?.value?.uiAmount ?? (Number(info.supply || 0) / Math.pow(10, info.decimals || 0));
+      const supplyText = Number.isFinite(rawSupply) ? rawSupply.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "—";
+
+      const extHtml = extensions.length
+        ? extensions.map(e => `<div class="ix-row"><span class="ix-prog">${esc(e.extension)}</span><span class="ix-type">${esc(JSON.stringify(e.state || {}).slice(0, 90))}</span></div>`).join("")
+        : `<div style="color:var(--muted);font-size:13px;">No Token-2022 extensions attached.</div>`;
+
+      $("mintResult").innerHTML = `
+        <div class="card-head">
+          <h3>${esc(KNOWN_MINTS[clean] || shortStr(clean))} Mint Audit</h3>
+          <span class="badge ${isT22 ? "new" : ""}">${isT22 ? "Token-2022 Standard" : "Classic SPL Token"}</span>
+        </div>
+        <div class="kpis" style="margin-bottom:14px;">
+          <div class="kpi"><div class="k-lbl">Total Supply</div><div class="k-val" style="font-size:19px;">${esc(supplyText)}</div><div class="k-sub">${info.decimals} decimals</div></div>
+          <div class="kpi"><div class="k-lbl">Mint Authority</div><div class="k-val" style="font-size:18px;color:${mintAuth ? "var(--amber)" : "var(--green)"};">${mintAuth ? "Active ⚠️" : "Revoked ✓"}</div><div class="k-sub">${mintAuth ? esc(shortStr(mintAuth)) : "Fixed supply"}</div></div>
+          <div class="kpi"><div class="k-lbl">Freeze Authority</div><div class="k-val" style="font-size:18px;color:${freezeAuth ? "var(--danger)" : "var(--green)"};">${freezeAuth ? "Active ⚠️" : "Revoked ✓"}</div><div class="k-sub">${freezeAuth ? esc(shortStr(freezeAuth)) : "Cannot freeze accounts"}</div></div>
+          <div class="kpi"><div class="k-lbl">Extensions</div><div class="k-val" style="font-size:19px;">${extensions.length}</div><div class="k-sub">${isT22 ? "Token-2022 features" : "Standard SPL"}</div></div>
+        </div>
+        <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;">ON-CHAIN EXTENSIONS</div>
+        <div class="ix-list">${extHtml}</div>
+        <div style="margin-top:14px;"><a class="ext" target="_blank" rel="noopener" href="https://explorer.solana.com/address/${esc(clean)}">Inspect Mint in Solana Explorer ↗</a></div>
+      `;
+    } catch (err) {
+      $("mintResult").innerHTML = `<div style="color:var(--danger);">Mint audit failed: ${esc(err.message)}</div>`;
+    }
+  }
+
+  function switchView(id) {
+    document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
+  }
+
+  window.openMintInspector = (mint) => {
+    $("mintInput").value = mint;
+    switchView("mintView");
+    inspectMint(mint);
+  };
+
+  document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+  $("inspectBtn").addEventListener("click", () => analyzeWallet($("addrInput").value));
+  $("addrInput").addEventListener("keydown", (e) => { if (e.key === "Enter") analyzeWallet($("addrInput").value); });
+  $("inspectMintBtn").addEventListener("click", () => inspectMint($("mintInput").value));
+  $("mintInput").addEventListener("keydown", (e) => { if (e.key === "Enter") inspectMint($("mintInput").value); });
+  $("cuSelect").addEventListener("change", () => renderPriorityFees(null));
+
+  document.querySelectorAll("[data-addr]").forEach(btn => btn.addEventListener("click", () => {
+    $("addrInput").value = btn.dataset.addr;
+    analyzeWallet(btn.dataset.addr);
+  }));
+  document.querySelectorAll("[data-mint]").forEach(btn => btn.addEventListener("click", () => {
+    $("mintInput").value = btn.dataset.mint;
+    inspectMint(btn.dataset.mint);
+  }));
+
+  $("saveRpcBtn").addEventListener("click", () => {
+    const u = $("customRpcInput").value.trim();
+    if (u && !u.startsWith("https://")) return setStatus("err", "Custom RPC must start with https://");
+    localStorage.setItem(CUSTOM_RPC_KEY, u);
+    renderTelemetry();
+    analyzeWallet($("addrInput").value);
+  });
+  $("clearRpcBtn").addEventListener("click", () => {
+    localStorage.removeItem(CUSTOM_RPC_KEY);
+    $("customRpcInput").value = "";
+    renderTelemetry();
+    analyzeWallet($("addrInput").value);
+  });
+  $("benchBtn").addEventListener("click", async () => {
+    for (const ep of getEndpoints()) {
+      const t0 = performance.now();
+      try {
+        const res = await fetch(ep.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getSlot", params: [] }) });
+        recordTel(ep.name, ep.mode, res.ok, Math.round(performance.now() - t0));
+      } catch {
+        recordTel(ep.name, ep.mode, false, Math.round(performance.now() - t0));
+      }
+    }
+  });
+  $("shareBtn").addEventListener("click", async () => {
+    const u = new URL(location.href);
+    u.searchParams.set("addr", $("addrInput").value.trim());
+    try { await navigator.clipboard.writeText(u.toString()); setStatus("ok", "Shareable wallet URL copied to clipboard!"); } catch { setStatus("info", u.toString()); }
+  });
+
+  $("customRpcInput").value = localStorage.getItem(CUSTOM_RPC_KEY) || "";
+  renderTelemetry();
+  const params = new URLSearchParams(location.search);
+  if (params.get("mint")) {
+    openMintInspector(params.get("mint"));
+  } else {
+    if (params.get("addr")) $("addrInput").value = params.get("addr");
+    analyzeWallet($("addrInput").value);
+  }
+</script>
+</body>
+</html>
